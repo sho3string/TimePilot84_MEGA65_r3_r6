@@ -299,9 +299,11 @@ signal main_video_vblank      : std_logic;
 signal main_video_de          : std_logic;
 
 -- Rotated video (vertical game on a horizontal screen) from the frame buffer
+signal rot_video_data         : std_logic_vector(11 downto 0);  -- B & G & R colour indices
 signal rot_video_red          : std_logic_vector(7 downto 0);
 signal rot_video_green        : std_logic_vector(7 downto 0);
 signal rot_video_blue         : std_logic_vector(7 downto 0);
+signal fb_wr_data             : std_logic_vector(11 downto 0);
 signal rot_video_vs           : std_logic;
 signal rot_video_hs           : std_logic;
 signal rot_video_hblank       : std_logic;
@@ -313,6 +315,27 @@ signal ddram_addr             : std_logic_vector(28 downto 0);
 signal ddram_data             : std_logic_vector(63 downto 0);
 signal ddram_be               : std_logic_vector( 7 downto 0);
 signal ddram_we               : std_logic;
+
+-- The core's 16 colour intensities per channel (same table as C_TP84_COLOR in main.vhd). The
+-- rotation frame buffer stores the 4-bit index per channel (12 bit per pixel) instead of the
+-- 8-bit values, so that it fits twice (double buffering) into the BRAM.
+type color_lut_t is array (0 to 15) of natural range 0 to 255;
+constant C_TP84_COLOR : color_lut_t := (0, 14, 31, 45, 66, 80, 96, 111, 144, 158, 175, 190, 210, 225, 241, 255);
+
+pure function color_to_index(c : std_logic_vector(7 downto 0)) return std_logic_vector is
+begin
+   for i in 0 to 15 loop
+      if to_integer(unsigned(c)) = C_TP84_COLOR(i) then
+         return std_logic_vector(to_unsigned(i, 4));
+      end if;
+   end loop;
+   return "0000";
+end function color_to_index;
+
+pure function index_to_color(i : std_logic_vector(3 downto 0)) return std_logic_vector is
+begin
+   return std_logic_vector(to_unsigned(C_TP84_COLOR(to_integer(unsigned(i))), 8));
+end function index_to_color;
 
 -- Output timing of the rotated picture: 224 x 256 visible, centered in 320 x 256, 384 x 264 total.
 -- This is exactly the frame period of the game (384 x 264 at 6.144 MHz = 60.6 Hz).
@@ -545,8 +568,13 @@ begin
          DDRAM_RD       => open
       ); -- i_screen_rotate
 
-   -- One 32-bit word per pixel: 224 * 256 = 57344 pixels, so 16 address bits.
-   -- screen_rotate writes 64-bit words of two pixels; DDRAM_BE(7) selects the upper pixel.
+   -- screen_rotate writes {B,G,R} (8 bit each) as 64-bit words of two pixels; DDRAM_BE(7) selects
+   -- the upper pixel. 224 * 256 = 57344 pixels per frame, so 16 address bits per buffer.
+   fb_wr_data <= color_to_index(ddram_data(23 downto 16)) &   -- blue
+                 color_to_index(ddram_data(15 downto  8)) &   -- green
+                 color_to_index(ddram_data( 7 downto  0));    -- red
+
+   -- Double-buffered and genlocked to the game: no diagonal tearing (see frame_buffer.vhd)
    i_frame_buffer : entity work.frame_buffer
       generic map (
          G_ADDR_WIDTH => 16,
@@ -555,20 +583,22 @@ begin
          G_VIDEO_MODE => C_TP84_ROTATED
       )
       port map (
-         ddram_clk_i      => main_clk,
-         ddram_addr_i     => ddram_addr(14 downto 0) & ddram_be(7),
-         ddram_din_i      => ddram_data(31 downto 0),
-         ddram_we_i       => ddram_we,
-         video_clk_i      => main_clk,
-         video_ce_i       => main_video_ce,
-         video_red_o      => rot_video_red,
-         video_green_o    => rot_video_green,
-         video_blue_o     => rot_video_blue,
+         clk_i            => main_clk,
+         ce_i             => main_video_ce,
+         core_vs_i        => main_video_vs,
+         wr_addr_i        => ddram_addr(14 downto 0) & ddram_be(7),
+         wr_data_i        => fb_wr_data,
+         wr_en_i          => ddram_we,
+         video_data_o     => rot_video_data,
          video_vs_o       => rot_video_vs,
          video_hs_o       => rot_video_hs,
          video_hblank_o   => rot_video_hblank,
          video_vblank_o   => rot_video_vblank
       ); -- i_frame_buffer
+
+   rot_video_blue  <= index_to_color(rot_video_data(11 downto 8));
+   rot_video_green <= index_to_color(rot_video_data( 7 downto 4));
+   rot_video_red   <= index_to_color(rot_video_data( 3 downto 0));
 
    video_ce_o     <= main_video_ce;
    video_red_o    <= rot_video_red    when main_rotate = '1' else main_video_red;

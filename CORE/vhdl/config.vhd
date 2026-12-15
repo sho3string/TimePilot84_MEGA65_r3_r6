@@ -299,7 +299,7 @@ constant OPTM_ITEMS        : string :=
    " HDMI Mode\n" &
    "\n" &
    " 720p 50 Hz 16:9\n" &
-   " 720p 60 Hz 16:9\n" &
+   " 720p 60.6 Hz 16:9\n" &
    " 576p 50 Hz 4:3\n" &
    " 576p 50 Hz 5:4\n" &
    " 640x480 60 Hz\n" &
@@ -382,8 +382,8 @@ constant OPTM_GROUPS       : OPTM_GTYPE := (
       OPTM_G_SUBMENU,                                                        --   3 HDMI: %s
       OPTM_G_TEXT + OPTM_G_HEADLINE,                                         --   4 HDMI Mode
       OPTM_G_LINE,                                                           --   5 (line)
-      OPTM_G_HDMI + OPTM_G_STDSEL,                                           --   6 720p 50 Hz 16:9
-      OPTM_G_HDMI,                                                           --   7 720p 60 Hz 16:9
+      OPTM_G_HDMI,                                                           --   6 720p 50 Hz 16:9
+      OPTM_G_HDMI + OPTM_G_STDSEL,                                           --   7 720p 60.6 Hz 16:9
       OPTM_G_HDMI,                                                           --   8 576p 50 Hz 4:3
       OPTM_G_HDMI,                                                           --   9 576p 50 Hz 5:4
       OPTM_G_HDMI,                                                           --  10 640x480 60 Hz
