@@ -11,13 +11,23 @@ video correct). It has not yet been tested on real MEGA65 hardware.
 Getting the ROMs onto the SD card
 ---------------------------------
 
-No ROMs are included. You need your own `tp84.zip` (MAME / MiSTer set "tp84", Time Pilot '84 Set 1).
+No ROMs are included. You need your own copy of the MAME / MiSTer set "tp84"
+(Time Pilot '84, Set 1). The ROM installer scripts are in the **Release** folder
+(Windows, Linux/Unix and macOS supported):
+
+1. Unzip `tp84.zip` into a folder and copy the installer script for your platform into that
+   folder. Both the current MAME names (`388_f04.7j`, ...) and the older `tp84_*.bin` names work.
+2. Run the script from inside that folder:
+   * Windows: run `tp84_rom_installer.ps1` with PowerShell
+     (`powershell -ExecutionPolicy Bypass -File .\tp84_rom_installer.ps1`)
+   * Linux/Unix/macOS: `./tp84_rom_installer.sh`
+3. The script creates the folder `arcade/tp84` with `tp84.rom` (all 17 ROMs concatenated in MiSTer
+   MRA order, 99,584 bytes) and an empty settings file `tp84cfg`.
+4. Copy the `arcade` folder to the root of your MEGA65 SD card.
+
+Alternatively, `Release/tp84_rom_installer.py` reads the zip directly and finds the ROMs by CRC32:
 
     python3 tp84_rom_installer.py tp84.zip <SD card root>
-
-This writes `/arcade/tp84/tp84.rom` (all 17 ROMs concatenated in MiSTer MRA order, found by CRC32,
-so old `tp84_*.bin` names and current MAME names both work) and an empty settings file
-`/arcade/tp84/tp84cfg`.
 
 Controls
 --------
@@ -66,4 +76,10 @@ What was changed in the MiSTer core (`CORE/TimePilot84_MiSTer/rtl`)
 * Small HDL fixes for Vivado/Verilator: `entity work.` instantiation in T80/SN76489, a `wire`
   assigned in `always_comb` became `logic`, a register declaration moved out of an `always_ff`,
   a width mismatch in `T80.vhd`.
+* `TimePilot84_SND.sv`: the sound Z80's `WAIT_n`, `NMI_n` and `BUSRQ_n` are tied to 1 explicitly
+  (left unconnected they froze the sound CPU: no sound), the sound clock enables use a plain
+  vector instead of a concatenation with `8'bZ`, and the SN76489 chip-enable/ready
+  combinational loop is replaced by a registered chip-enable hold.
+* `CORE/m2m-rom/m2m-rom.asm`: `MENU_HEAP_SIZE` raised to 2048 for the large options menu
+  (fixes the "heap corruption" message).
 * Not ported (yet): hiscore saving, the "60 Hz adjust" underclock, screen centering.
