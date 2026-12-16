@@ -144,8 +144,12 @@ package video_modes_pkg is
       V_POL       => '0'         -- vertical sync pulse polarity (1 = positive, 0 = negative)
    );
 
-   -- HDMI 720p @ 60 Hz (1280x720)
-   -- Taken from section 4.3 in the document CEA-861-D
+   -- HDMI 720p @ 60.6 Hz (1280x720)
+   -- TIME PILOT '84 / MEGA65: this mode is changed from 60.000 Hz (CEA-861-D: 1650 x 750) to the
+   -- frame rate of the arcade machine, so that the HDMI output does not drift against the game
+   -- (moving tear line). Same 74.25 MHz pixel clock, slightly shorter blanking:
+   -- 74.25 MHz / (1640 x 747) = 60.6083 Hz, the core runs at 60.6067 Hz (49.1525 MHz / 8 / 101376).
+   -- The original values are H_BP => 220 and V_BP => 20.
    constant C_HDMI_720p_60 : video_modes_t := (
       CLK_KHZ     => 74250,      -- 74.250 MHz
       CLK_SEL     => "010",
@@ -156,10 +160,10 @@ package video_modes_pkg is
       V_PIXELS    => 720,        -- vertical display width in rows
       H_FP        => 110,        -- horizontal front porch width in pixels
       H_PULSE     => 40,         -- horizontal sync pulse width in pixels
-      H_BP        => 220,        -- horizontal back porch width in pixels
+      H_BP        => 210,        -- horizontal back porch width in pixels (CEA-861-D: 220)
       V_FP        => 5,          -- vertical front porch width in rows
       V_PULSE     => 5,          -- vertical sync pulse width in rows
-      V_BP        => 20,         -- vertical back porch width in rows
+      V_BP        => 17,         -- vertical back porch width in rows (CEA-861-D: 20)
       H_POL       => '0',        -- horizontal sync pulse polarity (1 = positive, 0 = negative)
       V_POL       => '0'         -- vertical sync pulse polarity (1 = positive, 0 = negative)
    );
